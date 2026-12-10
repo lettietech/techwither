@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>From Tool Loops to Evals and MCP: How to Build AI Agents That Don't Break in Production - TechWitHer</title>
+    <link rel="icon" type="image/svg+xml" href="/techwither.svg">
+    <link rel="stylesheet" href="/style.css">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="TechWitHer">
+    <meta property="og:title" content="From Tool Loops to Evals and MCP: How to Build AI Agents That Don't Break in Production">
+    <meta property="og:description" content="Moving an LLM agent past a working prototype requires strict schema validation, loop caps, prompt-injection checks, repeatable evaluations, and standardized MCP tool servers. Here is a practical engineering checklist for shipping reliable agents.">
+    <meta property="og:url" content="https://techwither.com/categories/AI/from-tool-loops-to-evals-and-mcp-production-ai-agents/">
+    <meta property="og:image" content="https://techwither.com/techwither-logo.jpg">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3209789109672774" crossorigin="anonymous"></script>
+</head>
+<body>
+    <div class="container">
+        
+            <header>
+                <a href="/" class="brand">TechWitHer<span class="red-dot">.</span></a>
+                <nav>
+                    <a href="/" class="">Home</a>
+                    <a href="/categories/AI/" class="">AI</a>
+                    <a href="/categories/Hardware/" class="">Hardware</a>
+                    <a href="/categories/Software/" class="">Software</a>
+                    <a href="/categories/Finances/" class="">Finance</a>
+                    <a href="/tools/" class="" style="color: #ff3333;">⚡ Tools</a>
+                </nav>
+            </header>
+        
+        <main>
+            <article class="post-content">
+                <h1>From Tool Loops to Evals and MCP: How to Build AI Agents That Don't Break in Production</h1>
+                <p class="post-meta">Artificial Intelligence & Practical Automation &bull; 2026-12-10 &bull; By <a href="/author/lettie-nl/" style="color: inherit; text-decoration: underline;">Lettie N.L.</a></p>
+                
+                <div style="background: #f9f9f9; border-left: 3px solid #ff3333; padding: 10px 15px; margin-bottom: 20px; font-size: 0.85rem; color: #555;">
+                    <em>Editorial Note: This article may contain affiliate links. If you make a purchase through these links, we may earn a commission at no extra cost to you. Read our <a href="/disclosure/" style="color: #111; text-decoration: underline;">Affiliate Disclosure</a> and <a href="/disclaimer/" style="color: #111; text-decoration: underline;">Disclaimer</a>.</em>
+                </div>
+            
+                
+                <div style="margin: 2rem 0;">
+                    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3209789109672774"
+                         crossorigin="anonymous"></script>
+                    <ins class="adsbygoogle"
+                         style="display:block; text-align:center;"
+                         data-ad-layout="in-article"
+                         data-ad-format="fluid"
+                         data-ad-client="ca-pub-3209789109672774"
+                         data-ad-slot="1600143151"></ins>
+                    <script>
+                         (adsbygoogle = window.adsbygoogle || []).push({});
+                    </script>
+                </div>
+            
+                <div class="article-label">ARTIFICIAL INTELLIGENCE &amp; PRACTICAL AUTOMATION: Agent Architecture, Guardrails, Evaluations, and Model Context Protocol.</div>
+
+<h2>Introduction: Why Working Demos Still Fail in Production</h2>
+<p>Getting an LLM to call a function for the first time usually takes an afternoon. The real engineering work starts right after that—when real users send messy inputs, external documents contain unexpected instructions, APIs time out, and a small prompt tweak silently breaks a workflow that worked yesterday.</p>
+<p>By late 2026, production AI engineering is less about clever one-off prompts and more about disciplined software architecture: validating tool inputs, bounding execution loops, testing behavior systematically with evaluations, and exposing capabilities cleanly through standards like the <strong>Model Context Protocol (MCP)</strong>.</p>
+
+<h2>Step 1: Keep Credentials Server-Side and Tightly Scope the Agent Loop</h2>
+<p>A common trap in early AI prototypes is putting API keys in client-side browser code or letting a model run an unbounded loop until it hits a wall. Any production-minded agent backend should enforce clear boundaries from day one:</p>
+<ul>
+  <li><strong>Server-side secrets only:</strong> Keep model API keys and internal service credentials on a backend server (such as a Python FastAPI service), never exposed in frontend JavaScript.</li>
+  <li><strong>Small, single-purpose tools:</strong> Define explicit JSON schemas for concrete actions—such as a deterministic calculation helper, a document text extractor, or a tool-discovery function—rather than vague catch-all tools.</li>
+  <li><strong>Strict loop limits:</strong> Cap how many tool-calling turns a single request can take (for example, a maximum of 5 steps) so a confused model cannot loop endlessly or burn through token budgets.</li>
+</ul>
+
+<h2>Step 2: Layer Practical Guardrails Before Real Actions Happen</h2>
+<p>Once the basic loop works—model requests a tool, backend executes it, result returns to the model until a final answer is ready—add guardrails around the highest-risk failure points:</p>
+
+<table style="width:100%; border-collapse: collapse; margin: 20px 0; font-family: inherit; font-size: 14px;">
+  <thead>
+    <tr style="background-color: #f4f4f4; border-bottom: 2px solid #ddd;">
+      <th style="padding: 12px; text-align: left;">Guardrail Layer</th>
+      <th style="padding: 12px; text-align: left;">Failure Mode It Prevents</th>
+      <th style="padding: 12px; text-align: left;">Practical Implementation</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr style="border-bottom: 1px solid #eee;">
+      <td style="padding: 12px;"><strong>Schema &amp; Allowlist Validation</strong></td>
+      <td style="padding: 12px;">Malformed arguments, negative/invalid values, or unapproved tool names</td>
+      <td style="padding: 12px;">Validate arguments with Pydantic before execution and reject anything outside an explicit allowlist</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #eee;">
+      <td style="padding: 12px;"><strong>Loop &amp; Spend Controls</strong></td>
+      <td style="padding: 12px;">Runaway tool loops, traffic spikes, or unexpected API bills</td>
+      <td style="padding: 12px;">Enforce a hard step cap (such as 5 iterations), per-client rate limits, and daily usage/spend caps</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #eee;">
+      <td style="padding: 12px;"><strong>Prompt Injection Defense</strong></td>
+      <td style="padding: 12px;">Untrusted text inside PDFs or user input hijacking model instructions</td>
+      <td style="padding: 12px;">Treat extracted file text as untrusted data, strip/flag override instructions, and separate system rules</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #eee;">
+      <td style="padding: 12px;"><strong>Human Approval Gate</strong></td>
+      <td style="padding: 12px;">Unintended external side effects such as writing data or sending messages</td>
+      <td style="padding: 12px;">Pause and require explicit human confirmation before executing state-changing or external tools</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Step 3: Replace Vibe-Checking With a Repeatable Eval Suite</h2>
+<p>Relying on manual spot-checks makes it impossible to know whether editing a system prompt or rewriting a tool description improved reliability or introduced regressions. A practical evaluation suite does not need to be complicated to be valuable:</p>
+<ol>
+  <li><strong>Build a 30–50 case test set:</strong> Include normal requests, edge cases (such as negative amounts, zero values, or empty/corrupt files), off-topic prompts, and prompt-injection attempts.</li>
+  <li><strong>Specify expected behavior clearly:</strong> Record the input message, expected tool call (or refusal/no-tool behavior), expected argument constraints, and expected outcome.</li>
+  <li><strong>Measure before and after changes:</strong> Run the suite automatically, log the pass rate, modify a prompt or tool description, rerun, and document the before-and-after numbers so changes are backed by evidence.</li>
+</ol>
+
+<h2>Step 4: Expose Tools Through MCP and Learn From Real Failures</h2>
+<p>As agent tooling matures, wrapping useful capabilities in an <strong>MCP (Model Context Protocol)</strong> server lets compatible hosts and clients—such as desktop assistants or coding environments—discover and call your tools through a standard interface rather than custom glue code per client.</p>
+<p>Equally important is putting real software in front of real users and keeping an honest <strong>failure log</strong>. Recording where an agent picked the wrong tool, misread an edge case, or returned a weak answer—and documenting what you fixed—gives you concrete engineering proof that interviewers value far more than polished slides.</p>
+
+<h2>Conclusion: Ship Small, Measure Everything, and Iterate</h2>
+<p>Reliable AI systems are built the same way reliable software is built: small modules, clear contracts, defensive boundaries, automated checks, and continuous iteration from real usage. Whether you are shipping developer utilities, backend APIs, or full-stack web apps, proving that your system handles bad inputs and improves over time is what turns experiments into production engineering.</p>
+
+<h2>Related Articles on TechWitHer</h2>
+<ul>
+  <li><a href="/top-ai-engineer-skills-2026-ai-agents-evals-rag/">AI Agents Beat Python in Job Listings: Why Evals, RAG &amp; Full-Stack Skills Define AI Engineers in Late 2026</a></li>
+  <li><a href="/highest-paying-remote-jobs-2027/">Highest-Paying Remote Jobs in 2027</a></li>
+  <li><a href="/how-to-make-money-with-ai-2027/">How to Make Money With AI in 2027</a></li>
+</ul>
+                
+                <!-- Injected AI Prompt Template Generator / Optimizer Widget -->
+                
+            </article>
+        </main>
+        
+            <footer>
+                <!-- Google AdSense Bottom Ad Unit -->
+                <div style="margin: 2rem 0; text-align: center;">
+                    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3209789109672774"
+                         crossorigin="anonymous"></script>
+                    <ins class="adsbygoogle"
+                         style="display:block"
+                         data-ad-client="ca-pub-3209789109672774"
+                         data-ad-slot="2893043526"
+                         data-ad-format="auto"
+                         data-full-width-responsive="true"></ins>
+                    <script>
+                         (adsbygoogle = window.adsbygoogle || []).push({});
+                    </script>
+                </div>
+
+                <div style="margin-bottom: 1rem; display: flex; gap: 15px; justify-content: center; font-size: 0.85rem; flex-wrap: wrap;">
+                    <a href="/about/" style="color: #555; text-decoration: none;">About</a>
+                    <a href="/privacy/" style="color: #555; text-decoration: none;">Privacy Policy</a>
+                    <a href="/disclosure/" style="color: #555; text-decoration: none;">Affiliate Disclosure</a>
+                    <a href="/disclaimer/" style="color: #555; text-decoration: none;">Disclaimer</a>
+                    <a href="/contact/" style="color: #555; text-decoration: none;">Contact</a>
+                </div>
+                <p>&copy; 2026 TechWitHer. All rights reserved. &bull; Curated by <a href="/author/lettie-nl/" style="color: inherit; text-decoration: underline;">Lettie N.L.</a></p>
+                <p>Searched By Her</p>
+            </footer>
+        
+    </div>
+</body>
+</html>
